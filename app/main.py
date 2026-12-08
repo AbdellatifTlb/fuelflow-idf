@@ -1,19 +1,30 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 import duckdb
 from fastapi import FastAPI, Query
+from scripts.run_pipeline import main as run_pipeline
+
+DB_PATH = Path("data/fuelflow.duckdb")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if not DB_PATH.exists():
+        run_pipeline()
+    yield
+
 
 app = FastAPI(
     title="FuelFlow IDF API",
     description="Observatoire des prix du Gazole en Île-de-France et du Brent pour TransIDF Logistics",
     version="0.1.0",
+    lifespan=lifespan,
 )
-
-DB_PATH = Path("data/fuelflow.duckdb")
 
 
 def get_connection():
     if not DB_PATH.exists():
-        raise FileNotFoundError("Base DuckDB introuvable : data/fuelflow.duckdb")
+        run_pipeline()
     return duckdb.connect(str(DB_PATH), read_only=True)
 
 
